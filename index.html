@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Habits">
+<title>Habits</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f3ee;--card:#fffdf9;--text:#3b3a40;--soft:#69666e;--line:#e2dbd0;--empty:#e9e3d9;--main:#557a68;--no:#a94f42;--h:#7fa88b}
+@media(prefers-color-scheme:dark){:root{--bg:#1f1e22;--card:#29282d;--text:#eeebe6;--soft:#b0abb3;--line:#434148;--empty:#3a383f;--no:#e09a8d}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 ui-rounded,"Nunito",system-ui,sans-serif}
+main{max-width:600px;margin:auto;padding:28px 14px 48px}
+h1{font-size:28px;margin:0;flex:1;overflow-wrap:anywhere}
+h2{font-size:17px;margin:0 0 8px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+button{cursor:pointer}
+input,select,textarea{width:100%}
+textarea{min-height:110px;resize:vertical;display:block}
+.main{background:var(--main);border-color:var(--main);color:#fff;font-weight:600}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.between{justify-content:space-between}
+.head{margin-bottom:18px;flex-wrap:nowrap}
+.soft{font-size:14px;color:var(--soft)}
+.big{font-size:24px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px}
+.tint{background:color-mix(in srgb,var(--h) 14%,var(--card));border-color:color-mix(in srgb,var(--h) 45%,var(--card))}
+.item{display:flex;align-items:center;gap:10px;padding:0}
+.open{flex:1;min-width:0;border:0;background:none;text-align:left;padding:16px 0 16px 16px}
+.open strong{display:block;font-size:18px;overflow-wrap:anywhere}
+.dots{display:flex;gap:5px;margin-top:8px}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--empty)}
+.dot.today{outline:2px solid var(--h);outline-offset:1px}
+.quick{min-width:48px;height:48px;border-radius:24px;margin-right:14px;border:2px solid var(--h);background:transparent}
+.ok,.quick[aria-pressed=true],.log button.yes[aria-pressed=true]{background:var(--h);color:#26282b}
+.no{background:transparent;box-shadow:inset 0 0 0 1px var(--h)}
+.log button[aria-pressed=true]{border:2px solid var(--h);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px}
+.stats div{display:flex;flex-direction:column}
+.year{display:grid;grid-template-columns:28px repeat(31,minmax(0,1fr));gap:2px;margin-top:12px;font-size:11px;color:var(--soft);align-items:center}
+.c{aspect-ratio:1;border-radius:35%;background:var(--empty);cursor:pointer}
+.c.ok{background:var(--h)}
+.c.no{background:transparent}
+.c.sel{outline:2px solid var(--text)}
+#form{display:grid;gap:14px}
+#form label{display:block;font-size:14px;color:var(--soft)}
+#form label>*{margin-top:4px;color:var(--text)}
+#colors button{width:36px;height:36px;padding:0;border-radius:50%;border:3px solid transparent}
+#colors button[aria-pressed=true]{border-color:var(--text)}
+#err{color:var(--no);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+
+<section id="home">
+  <div class="row head"><h1>Mijn habits</h1><button class="main" id="new">+ Nieuw</button></div>
+  <div id="list"></div>
+  <div class="row" style="margin-top:24px">
+    <button id="export">Back-up maken</button>
+    <button id="import">Back-up terugzetten</button>
+    <input id="file" type="file" hidden>
+  </div>
+</section>
+
+<section id="detail" hidden>
+  <div class="row head"><button id="back" aria-label="Terug">←</button><h1 id="title"></h1></div>
+  <div class="card tint"><p class="soft" id="info" style="margin:0 0 12px"></p><div class="stats" id="stats"></div></div>
+  <div class="card">
+    <div class="row between" style="flex-wrap:nowrap">
+      <button id="prev" aria-label="Vorige dag">←</button>
+      <strong id="date" style="text-align:center"></strong>
+      <button id="next" aria-label="Volgende dag">→</button>
+    </div>
+    <div class="row log" id="log" style="justify-content:center;margin-top:12px"></div>
+  </div>
+  <div class="card">
+    <div class="row between">
+      <button id="yprev" aria-label="Vorig jaar">←</button>
+      <strong id="yearText"></strong>
+      <button id="ynext" aria-label="Volgend jaar">→</button>
+    </div>
+    <div class="year" id="year"></div>
+  </div>
+  <div class="card"><h2 id="whyLabel">Waarom ik dit doe</h2><textarea id="why" aria-labelledby="whyLabel" maxlength="5000" placeholder="Bijv. ik wil meer energie hebben"></textarea></div>
+  <div class="card"><h2 id="notesLabel">Aantekeningen</h2><textarea id="notes" aria-labelledby="notesLabel" maxlength="20000" placeholder="Wat werkt goed, wat is lastig?"></textarea></div>
+  <div class="row"><button id="edit">Bewerken</button><button id="delete">Verwijderen</button></div>
+</section>
+
+<section id="editor" hidden>
+  <div class="row head"><button id="cancel" aria-label="Terug">←</button><h1 id="formTitle"></h1></div>
+  <form id="form" class="card" novalidate>
+    <label>Naam<input id="name" maxlength="60" placeholder="Bijv. lezen" aria-describedby="err"></label>
+    <label>Soort<select id="type">
+      <option value="check">Wel doen</option>
+      <option value="avoid">Niet doen</option>
+      <option value="min">Minimale tijd per dag</option>
+      <option value="max">Maximale tijd per dag</option>
+    </select></label>
+    <div class="soft" id="typeHint" hidden>De soort ligt vast omdat je al dagen hebt ingevuld.</div>
+    <label id="limitBox">Minuten per dag<input id="limit" type="number" inputmode="numeric" min="1" max="1440" aria-describedby="err"></label>
+    <label>Streak per<select id="period">
+      <option value="day">Dag</option>
+      <option value="week">Week</option>
+      <option value="month">Maand</option>
+    </select></label>
+    <label id="goalBox"><span id="goalText"></span><input id="goal" type="number" inputmode="numeric" min="1" max="31"></label>
+    <div><div class="soft">Kleur</div><div class="row" id="colors" role="group" aria-label="Kleur" style="margin-top:6px"></div></div>
+    <label id="newWhyBox">Waarom wil je dit? (mag leeg blijven)<textarea id="newWhy" maxlength="5000"></textarea></label>
+    <div id="err" aria-live="polite"></div>
+    <button class="main">Opslaan</button>
+  </form>
+</section>
+
+</main>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const KEY = "habits-v2", OLD_KEY = "gewoontes-v1";
+const COLORS = [["Salie","#7fa88b"],["Lucht","#7ea3c4"],["Lavendel","#9d8fc2"],["Perzik","#dd9f7d"],
+  ["Roze","#cf8fa3"],["Oker","#cdae62"],["Zeegroen","#6fb0ab"],["Klei","#b48a78"]];
+const now = () => new Date();
+const key = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const add = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const monday = d => add(d, -((d.getDay() + 6) % 7));
+const newId = () => Math.random().toString(36).slice(2, 10);
+const isTimed = t => t === "min" || t === "max";
+const plural = (n, one, many) => n === 1 ? one : many;
+const el = (t, c, x) => {
+  const e = document.createElement(t);
+  if (c) e.className = c;
+  if (x !== undefined) e.textContent = x;
+  return e;
+};
+
+let habits = [], current = null, selected = now(), lastToday = key(now()), chosen;
+let year = Math.max(2027, now().getFullYear());
+
+function freeColor() {
+  const free = COLORS.find(c => !habits.some(h => h.color === c[1]));
+  return (free || COLORS[habits.length % COLORS.length])[1];
+}
+
+function clean(data) {
+  if (!Array.isArray(data)) throw new Error("Ongeldig bestand");
+  const ids = new Set();
+  return data.map((h, i) => {
+    if (!h || typeof h.name !== "string") throw new Error("Ongeldig bestand");
+    const type = ["check", "avoid", "min", "max"].includes(h.type) ? h.type : "check";
+    const period = ["day", "week", "month"].includes(h.period) ? h.period : "day";
+    const log = {}, top = period === "month" ? 31 : 7;
+    Object.entries(h.log || h.done || {}).forEach(([k, v]) => {
+      if (/^\d{4}-\d\d-\d\d$/.test(k) && typeof v === (isTimed(type) ? "number" : "boolean")) log[k] = v;
+    });
+    const id = typeof h.id === "string" && /^[a-z0-9]+$/.test(h.id) && !ids.has(h.id) ? h.id : newId();
+    ids.add(id);
+    return {
+      id, name: h.name, type, period, log,
+      limit: isTimed(type) ? Number(h.limit) || 30 : 0,
+      goal: Math.max(1, Math.min(top, Number(h.goal) || top)),
+      color: COLORS.some(c => c[1] === h.color) ? h.color : COLORS[i % COLORS.length][1],
+      why: typeof h.why === "string" ? h.why : "",
+      notes: typeof h.notes === "string" ? h.notes : ""
+    };
+  });
+}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(habits)); }
+  catch (e) { alert("Opslaan lukt niet. Gebruik je misschien een privévenster?"); }
+}
+
+// true = gelukt, false = niet gelukt, null = niets ingevuld
+function dayResult(h, k) {
+  const v = h.log[k];
+  if (v === undefined) return null;
+  if (h.type === "min") return v >= h.limit;
+  if (h.type === "max") return v <= h.limit;
+  return v === true;
+}
+
+function streak(h, period, goal) {
+  const t = now(), s = dayResult(h, key(t));
+  const open = s === null || (s === false && h.type === "min");
+  let n = 0;
+  if (period === "day") {
+    if (!s && !open) return 0;
+    let d = s ? t : add(t, -1);
+    while (dayResult(h, key(d))) { n++; d = add(d, -1); }
+    return n;
+  }
+  const week = period === "week";
+  let a = week ? monday(t) : new Date(t.getFullYear(), t.getMonth(), 1), first = true;
+  while (true) {
+    const len = week ? 7 : new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate();
+    const need = Math.min(goal, len);
+    let ok = 0, left = 0;
+    for (let i = 0; i < len; i++) {
+      const k = key(add(a, i));
+      if (dayResult(h, k)) ok++;
+      else if (k > key(t) || (k === key(t) && open)) left++;
+    }
+    if (ok >= need) n++;
+    else if (!first || ok + left < need) return n;
+    first = false;
+    a = week ? add(a, -7) : new Date(a.getFullYear(), a.getMonth() - 1, 1);
+  }
+}
+
+function weekGoal(h) {
+  if (h.period === "week") return h.goal;
+  if (h.period === "month") return Math.max(1, Math.round(h.goal * 7 / 31));
+  return 7;
+}
+const weekStreak = h => streak(h, "week", weekGoal(h));
+
+function describe(h) {
+  const a = { check: "Wel doen", avoid: "Niet doen", min: "Minstens " + h.limit + " minuten per dag", max: "Maximaal " + h.limit + " minuten per dag" }[h.type];
+  if (h.period === "day") return a + " · streak per dag";
+  const all = h.goal >= (h.period === "week" ? 7 : 31);
+  return a + " · streak per " + (h.period === "week" ? "week" : "maand") + ", " +
+    (all ? "elke dag" : h.goal + plural(h.goal, " dag", " dagen")) + " nodig";
+}
+
+/* ---------- Hoofdscherm ---------- */
+function drawHome() {
+  const t = now(), k = key(t), start = monday(t);
+  $("list").replaceChildren(...habits.map(h => {
+    const box = el("div", "card tint item"), open = el("button", "open"), dots = el("div", "dots");
+    box.style.setProperty("--h", h.color);
+    const n = weekStreak(h);
+    for (let i = 0; i < 7; i++) {
+      const q = key(add(start, i)), s = dayResult(h, q);
+      dots.append(el("span", "dot" + (s === null ? "" : s ? " ok" : " no") + (q === k ? " today" : "")));
+    }
+    open.append(el("strong", "", h.name), el("span", "soft", n + plural(n, " week", " weken") + " streak"), dots);
+    open.onclick = () => { location.hash = "habit/" + h.id; };
+
+    const quick = el("button", "quick");
+    if (isTimed(h.type)) {
+      const v = h.log[k];
+      quick.textContent = v === undefined ? "+ min" : v + " min";
+      quick.setAttribute("aria-label", "Minuten invullen voor " + h.name);
+      if (dayResult(h, k)) quick.classList.add("ok");
+      quick.onclick = open.onclick;
+    } else {
+      const on = h.log[k] === true;
+      quick.textContent = on ? "✓" : "";
+      quick.setAttribute("aria-pressed", on);
+      quick.setAttribute("aria-label", h.name + " vandaag gelukt");
+      quick.onclick = () => {
+        if (on) delete h.log[k]; else h.log[k] = true;
+        save();
+        drawHome();
+      };
+    }
+    box.append(open, quick);
+    return box;
+  }));
+  if (!habits.length) $("list").append(el("p", "soft", "Tik op + Nieuw om je eerste habit te maken."));
+}
+
+/* ---------- Pagina per habit ---------- */
+function drawDetail() {
+  const h = current;
+  $("detail").style.setProperty("--h", h.color);
+  $("title").textContent = h.name;
+  $("info").textContent = describe(h);
+  $("why").value = h.why;
+  $("notes").value = h.notes;
+  drawLog();
+  drawProgress();
+}
+
+function drawLog() {
+  const h = current, k = key(selected);
+  $("date").textContent = (k === key(now()) ? "Vandaag, " : "") +
+    selected.toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "long" });
+  const set = v => {
+    if (v === undefined) delete h.log[k]; else h.log[k] = v;
+    save();
+    drawProgress();
+  };
+  $("log").replaceChildren();
+  if (isTimed(h.type)) {
+    const i = el("input"), r = el("span", "soft");
+    i.type = "number"; i.min = 0; i.max = 1440; i.inputMode = "numeric"; i.style.width = "100px";
+    i.setAttribute("aria-label", "Aantal minuten");
+    i.value = h.log[k] ?? "";
+    const result = () => {
+      const s = dayResult(h, k);
+      r.textContent = "minuten" + (s === null ? "" : s ? " · doel gehaald" : " · doel niet gehaald");
+    };
+    i.oninput = () => {
+      set(i.value === "" || !(+i.value >= 0) ? undefined : Math.min(1440, +i.value));
+      result();
+    };
+    result();
+    $("log").append(i, r);
+  } else {
+    [["Gelukt", true], ["Niet gelukt", false]].forEach(([x, v]) => {
+      const b = el("button", v ? "yes" : "", x);
+      b.setAttribute("aria-pressed", h.log[k] === v);
+      b.onclick = () => { set(h.log[k] === v ? undefined : v); drawLog(); };
+      $("log").append(b);
+    });
+  }
+}
+
+function drawProgress() {
+  const h = current, k = key(selected), grid = $("year");
+  $("yearText").textContent = "Voortgang " + year;
+  grid.replaceChildren();
+  let total = 0;
+  for (let m = 0; m < 12; m++) {
+    grid.append(el("span", "", new Date(year, m, 1).toLocaleDateString("nl-NL", { month: "short" }).replace(".", "")));
+    const len = new Date(year, m + 1, 0).getDate();
+    for (let d = 1; d <= 31; d++) {
+      if (d > len) { grid.append(el("span")); continue; }
+      const q = key(new Date(year, m, d)), s = dayResult(h, q);
+      if (s) total++;
+      const c = el("span", "c" + (s === null ? "" : s ? " ok" : " no") + (q === k ? " sel" : ""));
+      c.dataset.k = q;
+      c.title = d + "-" + (m + 1) + "-" + year;
+      grid.append(c);
+    }
+  }
+  grid.setAttribute("role", "img");
+  grid.setAttribute("aria-label", total + " dagen gelukt in " + year);
+
+  const w = weekStreak(h), stats = [[w, plural(w, "week", "weken") + " streak"]];
+  if (h.period !== "week") {
+    const n = streak(h, h.period, h.goal);
+    stats.unshift([n, (h.period === "day" ? plural(n, "dag", "dagen") : plural(n, "maand", "maanden")) + " streak"]);
+  }
+  stats.push([total, plural(total, "dag", "dagen") + " gelukt in " + year]);
+  $("stats").replaceChildren(...stats.map(([n, x]) => {
+    const d = el("div");
+    d.append(el("span", "big", n), el("span", "soft", x));
+    return d;
+  }));
+}
+
+function selectDay(d) {
+  if (key(d) > key(now())) return;
+  selected = d;
+  drawLog();
+  drawProgress();
+}
+
+$("year").onclick = e => {
+  const q = e.target.dataset.k;
+  if (!q) return;
+  const [y, m, d] = q.split("-");
+  selectDay(new Date(+y, m - 1, +d));
+};
+$("prev").onclick = () => selectDay(add(selected, -1));
+$("next").onclick = () => selectDay(add(selected, 1));
+$("yprev").onclick = () => { year--; drawProgress(); };
+$("ynext").onclick = () => { year++; drawProgress(); };
+$("why").oninput = () => { current.why = $("why").value; save(); };
+$("notes").oninput = () => { current.notes = $("notes").value; save(); };
+$("back").onclick = () => { location.replace("#home"); };
+$("edit").onclick = () => { location.hash = "edit/" + current.id; };
+
+let sure = false, sureTimer;
+function resetDelete() {
+  clearTimeout(sureTimer);
+  sure = false;
+  $("delete").textContent = "Verwijderen";
+}
+$("delete").onclick = () => {
+  if (!sure) {
+    sure = true;
+    $("delete").textContent = "Zeker weten?";
+    sureTimer = setTimeout(resetDelete, 3000);
+    return;
+  }
+  habits = habits.filter(h => h !== current);
+  save();
+  resetDelete();
+  location.replace("#home");
+};
+
+/* ---------- Nieuw en bewerken ---------- */
+const colorButtons = COLORS.map(([name, color]) => {
+  const b = el("button");
+  b.type = "button";
+  b.style.background = color;
+  b.setAttribute("aria-label", name);
+  b.onclick = () => choose(color);
+  $("colors").append(b);
+  return [b, color];
+});
+function choose(color) {
+  chosen = color;
+  colorButtons.forEach(([b, c]) => b.setAttribute("aria-pressed", c === color));
+}
+function fields() {
+  const p = $("period").value;
+  $("limitBox").hidden = !isTimed($("type").value);
+  $("goalBox").hidden = p === "day";
+  $("goalText").textContent = "Aantal dagen dat het moet lukken per " + (p === "week" ? "week" : "maand");
+}
+function drawForm() {
+  const h = current, locked = !!h && Object.keys(h.log).length > 0;
+  $("formTitle").textContent = h ? "Bewerken" : "Nieuwe habit";
+  $("name").value = h ? h.name : "";
+  $("type").value = h ? h.type : "check";
+  $("type").disabled = locked;
+  $("typeHint").hidden = !locked;
+  $("limit").value = h && h.limit ? h.limit : 30;
+  $("period").value = h ? h.period : "week";
+  $("goal").value = h ? h.goal : 7;
+  $("newWhy").value = "";
+  $("newWhyBox").hidden = !!h;
+  $("err").textContent = "";
+  choose(h ? h.color : freeColor());
+  fields();
+}
+$("type").onchange = fields;
+$("period").onchange = () => { $("goal").value = $("period").value === "month" ? 31 : 7; fields(); };
+$("form").oninput = () => { $("err").textContent = ""; };
+$("new").onclick = () => { location.hash = "new"; };
+$("cancel").onclick = () => { location.replace(current ? "#habit/" + current.id : "#home"); };
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const name = $("name").value.trim(), type = $("type").value, period = $("period").value, limit = +$("limit").value;
+  if (!name) { $("err").textContent = "Vul eerst een naam in."; return; }
+  if (isTimed(type) && !(limit >= 1 && limit <= 1440)) { $("err").textContent = "Vul 1 tot 1440 minuten in."; return; }
+  const top = period === "month" ? 31 : 7;
+  const values = {
+    name, type, period, color: chosen,
+    limit: isTimed(type) ? limit : 0,
+    goal: Math.max(1, Math.min(top, Math.round(+$("goal").value) || top))
+  };
+  if (current) Object.assign(current, values);
+  else habits.push({ id: newId(), ...values, log: {}, why: $("newWhy").value, notes: "" });
+  save();
+  location.replace(current ? "#habit/" + current.id : "#home");
+};
+
+/* ---------- Back-up ---------- */
+$("export").onclick = async () => {
+  const name = "habits-" + key(now()) + ".txt";
+  const file = new File([JSON.stringify(habits)], name, { type: "text/plain" });
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = el("a");
+  a.href = URL.createObjectURL(file);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+$("import").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const data = clean(JSON.parse(await file.text()));
+    if (confirm("Dit vervangt je huidige habits. Doorgaan?")) { habits = data; save(); drawHome(); }
+  } catch (err) { alert("Dit is geen geldige back-up."); }
+};
+
+/* ---------- Schermen wisselen ---------- */
+function show() {
+  let [view, id] = location.hash.slice(1).split("/");
+  current = habits.find(h => h.id === id) || null;
+  if (!["habit", "edit", "new"].includes(view) || (view !== "new" && !current)) view = "home";
+  $("home").hidden = view !== "home";
+  $("detail").hidden = view !== "habit";
+  $("editor").hidden = view !== "new" && view !== "edit";
+  if (view === "home") drawHome();
+  else if (view === "habit") { selected = now(); resetDelete(); drawDetail(); }
+  else drawForm();
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", show);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && key(now()) !== lastToday) {
+    lastToday = key(now());
+    if (!$("home").hidden) drawHome();
+    else if (!$("detail").hidden) selectDay(now());
+  }
+});
+
+try {
+  habits = clean(JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY) || "[]"));
+  if (habits.length) save();
+} catch (e) { habits = []; }
+show();
+</script>
+</body>
+</html>
